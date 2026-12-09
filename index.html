@@ -33,7 +33,7 @@ input[type=time]{width:110px}
 <div class="s">⚠️ 알람은 화면이 켜져 있을 때만 울려요. 🔆를 눌러 화면을 켜두거나, 폰 알람도 함께 쓰세요.</div>
 <div id="ov"><div id="ovt"></div><button onclick="stop()">알람 끄기</button></div>
 <script>
-const TB=[{k:'all',n:'📊 한눈에'},{k:'milk',n:'🍼 분유'},{k:'food',n:'🥣 이유식'},{k:'eu',e:'🐯',d:'은유',get n(){return '💊 '+this.d+this.e}},{k:'ji',e:'🐴',d:'지유',get n(){return '💊 '+this.d+this.e}}];
+const TB=[{k:'all',n:'📊 한눈에'},{k:'milk',n:'🍼 분유'},{k:'meal',n:'🥣 이유식'},{k:'eu',e:'🐯',d:'은유',get n(){return '💊 '+this.d+this.e}},{k:'ji',e:'🐴',d:'지유',get n(){return '💊 '+this.d+this.e}}];
 const $=id=>document.getElementById(id);
 let W='',WU='https://yuyu-sync.iidbwlsii55.workers.dev';try{W=localStorage.getItem('baby_code')||''}catch(e){}
 let cur='all',logs=[],H={milk:3,eu:6,ji:6},db=null,col,cfg,ctx,bi,wl=null,A={},dr={};
@@ -41,7 +41,10 @@ try{const o=JSON.parse(localStorage.getItem('baby2'));if(o){logs=o.logs||[];H={.
 const sv=()=>{try{localStorage.setItem('baby2',JSON.stringify({logs,H}))}catch(e){}};
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const td=t=>new Date(t).toDateString()==new Date().toDateString();
-const of=k=>logs.filter(l=>l.k==k);
+const of=k=>logs.filter(l=>k=='meal'?['fb','fl','fd'].includes(l.k):l.k==k);
+const MEALS=[{k:'fb',n:'아침'},{k:'fl',n:'점심'},{k:'fd',n:'저녁'}];
+const OV=()=>[TB.find(y=>y.k=='milk')].concat([{k:'meal',n:'🥣 이유식'}],[TB.find(y=>y.k=='eu'),TB.find(y=>y.k=='ji')]);
+const EAT=k=>k=='milk'||k=='meal'||k[0]=='f';
 const on=k=>H[k+'_on']!==false;
 const lastOf=k=>Math.max(0,...of(k).map(l=>l.t));
 const fmt=ms=>{const s=Math.floor(Math.abs(ms)/1000);return Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
@@ -61,25 +64,32 @@ function oc(){W='';try{localStorage.removeItem('baby_code')}catch(e){}st(1);$('c
 function add(o){const id='l'+Date.now()+Math.random().toString(36).slice(2,6);if(W){logs.push({id,...o});sv();render();api({op:'add',r:{id,...o}})}else if(db)col.doc(id).set(o).catch(()=>{});else{logs.push({id,...o});sv();render()}}
 function del(id){if(W){logs=logs.filter(l=>l.id!=id);sv();render();api({op:'del',id})}else if(db)col.doc(id).delete().catch(()=>{});else{logs=logs.filter(l=>l.id!=id);sv();render()}}
 function setH(v){const n=parseFloat(v);if(n>0){H[cur]=n;pushH()}}
-function rec(){unlock();const ml=+($('ml')?$('ml').value:0)||0;if(cur=='milk'||cur=='food'){if(!ml){$('msg').textContent='양(ml)을 적어주세요';return}}
+function rec(){unlock();const ml=+($('ml')?$('ml').value:0)||0;if(EAT(cur)){if(!ml){$('msg').textContent='양(ml)을 적어주세요';return}}
 let t=Date.now();const v='';if(v){const d=new Date(),a=v.split(':');d.setHours(+a[0],+a[1],0,0);t=d.getTime();if(t>Date.now()+6e4)t-=864e5}
 dr={};add({k:cur,t,ml});if(!db)return}
 const kt=t=>{const d=new Date(t),h=d.getHours(),m=d.getMinutes();return(d.toDateString()==new Date().toDateString()?'':'내일 ')+(h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(m?' '+m+'분':'')};
 function edT(id,v){const l=logs.find(x=>x.id==id);if(!l||!v)return;const d=new Date(l.t),a=v.split(':');d.setHours(+a[0],+a[1],0,0);let t=d.getTime();if(t>Date.now()+6e4)t-=864e5;if(W){l.t=t;sv();render();api({op:'add',r:{id,k:l.k,t,ml:l.ml||0}})}else if(db)col.doc(id).set({k:l.k,t,ml:l.ml||0}).catch(()=>{});else{l.t=t;sv();render()}}
 function tog(){const k=cur;H[k+'_on']=!on(k);if(H[k+'_on'])A[k+lastOf(k)]=1;pushH();render()}
+function edM(id,v){const l=logs.find(x=>x.id==id);if(!l)return;const n=Math.max(0,parseInt(v)||0),o={k:l.k,t:l.t,ml:n};if(W){l.ml=n;sv();render();api({op:'add',r:{id,...o}})}else if(db)col.doc(id).set(o).catch(()=>{});else{l.ml=n;sv();render()}}
+function rec2(k){unlock();const ml=+($('ml_'+k).value)||0;if(!ml){$('msg').textContent='양(ml)을 적어주세요';return}dr={};add({k,t:Date.now(),ml})}
 function go(k){dr={};cur=k;render()}
 function render(){
-if($('ml'))dr.ml=$('ml').value;if($('tm'))dr.tm=$('tm').value;
+if($('ml'))dr.ml=$('ml').value;MEALS.forEach(m=>{if($('ml_'+m.k))dr['ml_'+m.k]=$('ml_'+m.k).value});if($('tm'))dr.tm=$('tm').value;
 $('tabs').innerHTML=TB.map(x=>`<button class="${x.k==cur?'on':''}" onclick="go('${x.k}')">${x.n}<span id="d${x.k}"></span></button>`).join('');
-if(cur=='all'){$('p').innerHTML=TB.filter(y=>y.k!='all').map(y=>{const ls=of(y.k).sort((a,b)=>b.t-a.t),tl=ls.filter(l=>td(l.t)),e=y.k=='milk'||y.k=='food';return `<div class="l" style="display:block;padding:10px 0"><div class="r"><b>${y.n}</b><span>${e?tl.reduce((a,l)=>a+(l.ml||0),0)+'ml · ':''}오늘 ${tl.length}회</span></div><div class="s">마지막 ${ls.length?hm(ls[0].t)+(e&&ls[0].ml?' · '+ls[0].ml+'ml':''):'기록 없음'}</div>${H[y.k]!=null?`<div class="cd" id="o${y.k}"></div>`:''}</div>`}).join('');tick();return}
-const x=TB.find(y=>y.k==cur),ls=of(cur).sort((a,b)=>b.t-a.t),tl=ls.filter(l=>td(l.t)),eat=cur=='milk'||cur=='food',tm=H[cur]!=null;
+if(cur=='all'){$('p').innerHTML=OV().map(y=>{const ls=of(y.k).sort((a,b)=>b.t-a.t),tl=ls.filter(l=>td(l.t)),e=EAT(y.k);return `<div class="l" style="display:block;padding:10px 0"><div class="r"><b>${y.n}</b><span>${y.k=='meal'?'오늘 '+tl.reduce((a,l)=>a+(l.ml||0),0)+'ml':(e?tl.reduce((a,l)=>a+(l.ml||0),0)+'ml · ':'')+'오늘 '+tl.length+'회'}</span></div>${y.k=='meal'?'':`<div class="s">마지막 ${ls.length?hm(ls[0].t)+(e&&ls[0].ml?' · '+ls[0].ml+'ml':''):'기록 없음'}</div>`}${H[y.k]!=null?`<div class="cd" id="o${y.k}"></div>`:''}</div>`}).join('');tick();return}
+if(cur=='meal'){const row=l=>`<div class="l"><span><input type="time" value="${hm(l.t)}" onchange="edT('${l.id}',this.value)" style="width:110px"> · ${l.ml||0}ml</span><button class="g" onclick="del('${l.id}')">✕</button></div>`;
+let tot=0,h2='';
+MEALS.forEach(m=>{const ls=of(m.k).sort((a,b)=>b.t-a.t),tl=ls.filter(l=>td(l.t)),sum=tl.reduce((a,l)=>a+(l.ml||0),0),lm=ls.length?ls[0].ml:'';tot+=sum;
+h2+=`<div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:10px"><div class="r"><b style="font-size:17px">${m.n}</b><span>${tl.length?'✅ '+sum+'ml':'아직 안 먹었어요'}</span></div><div class="f"><input id="ml_${m.k}" type="number" min="0" placeholder="ml" value="${dr['ml_'+m.k]!=null?dr['ml_'+m.k]:lm}"><button onclick="rec2('${m.k}')">지금 먹였어요</button></div>${tl.map(row).join('')}</div>`});
+$('p').innerHTML=`<div class="r"><b style="font-size:18px">🥣 이유식</b><span class="tot">오늘 ${tot}ml</span></div>`+h2+'<div class="s" id="msg"></div><div class="s">✏️ 시각은 눌러서 고칠 수 있어요</div>';tick();return}
+const x=TB.find(y=>y.k==cur),ls=of(cur).sort((a,b)=>b.t-a.t),tl=ls.filter(l=>td(l.t)),eat=EAT(cur),tm=H[cur]!=null;
 const lm=ls.length?ls[0].ml:'';
 let h=`<div class="r"><b style="font-size:18px">${x.n}</b>${eat?`<span class="tot">오늘 ${tl.reduce((a,l)=>a+(l.ml||0),0)}ml <span class="s">(${tl.length}회)</span></span>`:`<span class="tot">오늘 ${tl.length}회</span>`}</div>`;
 h+=`<div class="s">${ls.length?'마지막: '+hm(ls[0].t)+(eat&&ls[0].ml?' · '+ls[0].ml+'ml':''):'아직 기록이 없어요'}</div>`;
 const med=cur=='eu'||cur=='ji',off=med&&!on(cur);if(med)h+=`<div class="f"><button onclick="tog()" style="background:${off?'var(--sub)':'#43a047'}">${off?'⚪ 투약 OFF (쉬는 중)':'🟢 투약 ON'}</button></div>${off?'<div class="s">오늘은 약을 쉬어요. 알람도 꺼져 있어요.</div>':''}`;
 if(tm&&!off)h+=`<div class="cd" id="cd"></div><div class="s">간격 <input type="number" step="0.5" min="0.5" value="${H[cur]}" onchange="setH(this.value)"> 시간마다</div>`;
 if(!off)h+=`<div class="f">${eat?`<input id="ml" type="number" min="0" placeholder="ml" value="${dr.ml!=null?dr.ml:lm}">`:''}<button onclick="rec()">지금 먹였어요</button></div><div class="s" id="msg"></div>`;
-h+=tl.length?'<div class="s">⏱ 기록 시각을 눌러 고칠 수 있어요</div>'+tl.map(l=>`<div class="l"><span><input type="time" value="${hm(l.t)}" onchange="edT('${l.id}',this.value)" style="width:110px">${eat?' · '+(l.ml||0)+'ml':''}</span><button class="g" onclick="del('${l.id}')">✕</button></div>`).join(''):'';
+h+=tl.length?'<div class="s">✏️ '+(eat?'시각과 양(ml)을':'시각을')+' 눌러서 고칠 수 있어요</div>'+tl.map(l=>`<div class="l"><span><input type="time" value="${hm(l.t)}" onchange="edT('${l.id}',this.value)" style="width:110px">${eat?` <input type="number" min="0" value="${l.ml||0}" onchange="edM('${l.id}',this.value)" style="width:76px"> ml`:''}</span><button class="g" onclick="del('${l.id}')">✕</button></div>`).join(''):'';
 $('p').innerHTML=h;tick()}
 function tick(){['milk','eu','ji'].forEach(k=>{const l=lastOf(k),d=l?l+H[k]*36e5-Date.now():1,x=TB.find(y=>y.k==k),e=$('d'+k),off=!on(k);if(e)e.textContent=l&&d<=0&&!off?'🔴':'';
 if(l&&d<=0&&!off&&!A[k+l]){A[k+l]=1;ring(x)}
